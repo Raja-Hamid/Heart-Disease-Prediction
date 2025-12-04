@@ -25,7 +25,7 @@ The model is trained on the UCI Heart Disease Dataset, featuring 14 attributes:
 ### Web App (Flask)
 1. Clone the repository:
    ```bash
-   git clone https://github.com/roshiiiz/Heart-Disease-Prediction-App.git
+   git clone https://github.com/Raja-Hamid/Heart-Disease-Prediction.git
    cd Heart-Disease-Prediction-App
    ```
 2. Install dependencies (Python 3.8+ required):
