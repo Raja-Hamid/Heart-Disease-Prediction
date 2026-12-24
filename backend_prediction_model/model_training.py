@@ -1,29 +1,108 @@
-import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.linear_model import LogisticRegression
-from sklearn.tree import DecisionTreeClassifier
+"""Train both models on heart.csv, report how good they are, and save them.
+
+Run: python model_training.py   (overwrites the files in models/)
+"""
+import json
+from pathlib import Path
+
 import joblib
-import os
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+from sklearn.model_selection import (
+    RepeatedStratifiedKFold,
+    cross_validate,
+    train_test_split,
+)
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 
-# Load dataset
-df = pd.read_csv('heart.csv')  # Ensure correct path to your CSV file
-X = df.drop('condition', axis=1)
-y = df['condition']
+BASE_DIR = Path(__file__).resolve().parent
+MODELS_DIR = BASE_DIR / "models"
+SEED = 42
 
-# Train/test split
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+# Codes with no natural order, so they are one-hot encoded.
+CATEGORICAL = ["cp", "restecg", "slope", "thal"]
+SCORING = ["accuracy", "precision", "recall", "f1", "roc_auc"]
 
-# Train logistic regression
-log_model = LogisticRegression(max_iter=1000)
-log_model.fit(X_train, y_train)
 
-# Train decision tree
-tree_model = DecisionTreeClassifier()
-tree_model.fit(X_train, y_train)
+def build_models(columns):
+    numeric = [c for c in columns if c not in CATEGORICAL]
+    preprocess = ColumnTransformer(
+        [
+            ("numeric", StandardScaler(), numeric),
+            ("categorical", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL),
+        ]
+    )
+    return {
+        "logistic_model": make_pipeline(preprocess, LogisticRegression(max_iter=1000)),
+        # An unlimited tree memorises the training rows and only ever answers
+        # 0% or 100%. These limits keep most of its leaves mixed.
+        "decision_tree": DecisionTreeClassifier(
+            max_depth=3, min_samples_leaf=10, random_state=SEED
+        ),
+    }
 
-# Save models
-os.makedirs('models', exist_ok=True)
-joblib.dump(log_model, 'models/logistic_model.pkl')
-joblib.dump(tree_model, 'models/decision_tree.pkl')
 
-print("Models trained and saved.")
+def main():
+    df = pd.read_csv(BASE_DIR / "heart.csv")
+    X = df.drop("condition", axis=1)
+    y = df["condition"]  # 1 = heart disease
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=SEED, stratify=y
+    )
+
+    MODELS_DIR.mkdir(exist_ok=True)
+    metrics = {}
+    for name, model in build_models(X.columns).items():
+        # With only 297 rows a single split is mostly luck, so the
+        # cross-validated numbers are the ones to quote.
+        cv = RepeatedStratifiedKFold(n_splits=5, n_repeats=10, random_state=SEED)
+        scores = cross_validate(model, X, y, cv=cv, scoring=SCORING)
+
+        model.fit(X_train, y_train)
+        predicted = model.predict(X_test)
+        probability = model.predict_proba(X_test)[:, 1]
+        joblib.dump(model, MODELS_DIR / f"{name}.pkl")
+
+        metrics[name] = {
+            "cross_validation": {
+                s: {
+                    "mean": round(float(scores[f"test_{s}"].mean()), 3),
+                    "std": round(float(scores[f"test_{s}"].std()), 3),
+                }
+                for s in SCORING
+            },
+            "test_split": {
+                "accuracy": round(accuracy_score(y_test, predicted), 3),
+                "precision": round(precision_score(y_test, predicted), 3),
+                "recall": round(recall_score(y_test, predicted), 3),
+                "f1": round(f1_score(y_test, predicted), 3),
+                "roc_auc": round(roc_auc_score(y_test, probability), 3),
+                "confusion_matrix": confusion_matrix(y_test, predicted).tolist(),
+            },
+        }
+
+        print(f"\n{name}")
+        for s, value in metrics[name]["cross_validation"].items():
+            print(
+                f"  {s:<10} CV {value['mean']:.3f} +/- {value['std']:.3f}"
+                f"   test split {metrics[name]['test_split'][s]:.3f}"
+            )
+        print(f"  confusion matrix {metrics[name]['test_split']['confusion_matrix']}")
+
+    (MODELS_DIR / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    print("\nModels and metrics saved in", MODELS_DIR)
+
+
+if __name__ == "__main__":
+    main()

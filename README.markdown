@@ -1,86 +1,97 @@
 # Heart Disease Prediction App
 
-## Overview
-The Heart Disease Prediction App is designed to predict the likelihood of heart disease based on user-provided health parameters. It includes a Flask-based web application powered by a Random Forest Classification model and a Flutter-based mobile application for cross-platform access. The project leverages the UCI Heart Disease dataset to train the model, offering both web and mobile interfaces for user interaction.
+Estimates the likelihood of heart disease from 13 health measurements. A FastAPI backend runs two scikit-learn models, a logistic regression and a decision tree, and a Flutter app ("HeartGuard AI") collects the inputs and shows both results.
 
-## Dataset
-The model is trained on the UCI Heart Disease Dataset, featuring 14 attributes:
-- Age
-- Sex (0 for female, 1 for male)
-- Chest Pain Type (0-3)
-- Resting Blood Pressure
-- Serum Cholesterol
-- Fasting Blood Sugar
-- Resting Electrocardiographic Results
-- Maximum Heart Rate Achieved
-- Exercise-Induced Angina
-- Oldpeak (ST depression)
-- Slope of the Peak Exercise ST Segment
-- Number of Major Vessels (0-3)
-- Thalassemia (3 = normal; 6 = fixed defect; 7 = reversible defect)
-- Target (0 = no heart disease, 1 = heart disease)
+This is a student project for education only. It is not a medical diagnosis.
 
-## Installation
+## Model performance
 
-### Web App (Flask)
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Raja-Hamid/Heart-Disease-Prediction.git
-   cd Heart-Disease-Prediction-App
-   ```
-2. Install dependencies (Python 3.8+ required):
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Run the app:
-   ```bash
-   python -m uvicorn main:app --reload
-   ```
-4. Access at `http://127.0.0.1:8000/predict`
+Repeated 5-fold cross-validation (10 repeats) on the 297 rows of `heart.csv`:
 
-### Mobile App (Flutter)
-1. Install Flutter: Follow [Flutter installation guide](https://flutter.dev/docs/get-started/install).
-2. Navigate to the Flutter app folder (e.g., `flutter_app`):
-   ```bash
-   cd flutter_app
-   ```
-3. Install dependencies:
-   ```bash
-   flutter pub get
-   ```
-4. Run the app:
-   ```bash
-   flutter run
-   ```
+| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
+|---|---|---|---|---|---|
+| Logistic regression | 0.842 | 0.857 | 0.794 | 0.823 | 0.909 |
+| Decision tree (depth 3) | 0.787 | 0.800 | 0.727 | 0.758 | 0.836 |
 
-## Usage
+`model_training.py` prints these figures and saves them to `models/metrics.json`.
 
-### Web App
-1. Open `http://127.0.0.1:8000/predict` in Postman or any other API testing service.
-2. Enter health parameters in the form. E.g.:
-   ```json
-   {
-       "age": 90,
-       "sex": 1,
-       "cp": 3,
-       "trestbps": 145,
-       "chol": 233,
-       "fbs": 1,
-       "restecg": 0,
-       "thalach": 150,
-       "exang": 0,
-       "oldpeak": 2.3,
-       "slope": 0,
-       "ca": 0,
-       "thal": 3
-   }
-   ```
-3. Click "Predict" to see the result.
+## Backend
 
-### Mobile App
-1. Launch the app on your device.
-2. Input health parameters.
-3. Tap "Predict" for the prediction.
+Requires Python 3.10 to 3.14 (the pinned scikit-learn has no ready-made package for 3.15). If `python3 --version` shows another version, use for example `python3.13` in the `venv` command below.
 
-## Contact
-Open an issue on GitHub for questions or feedback.
+```bash
+git clone https://github.com/Raja-Hamid/Heart-Disease-Prediction.git
+cd Heart-Disease-Prediction/backend_prediction_model
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m uvicorn main:app --reload
+```
+
+Open http://127.0.0.1:8000/docs to try the API in a browser. Predictions are sent as `POST /predict`:
+
+```json
+{
+    "age": 63,
+    "sex": 1,
+    "cp": 0,
+    "trestbps": 145,
+    "chol": 233,
+    "fbs": 1,
+    "restecg": 2,
+    "thalach": 150,
+    "exang": 0,
+    "oldpeak": 2.3,
+    "slope": 2,
+    "ca": 0,
+    "thal": 1
+}
+```
+
+To retrain the models: `python model_training.py`
+
+To run the tests: `pip install -r requirements-dev.txt`, then `python -m pytest`
+
+## Mobile app
+
+Requires Flutter 3.38 or later. Start the backend first.
+
+```bash
+cd heart_disease_predicion_app
+flutter pub get
+flutter run
+```
+
+The Android emulator, iOS simulator, desktop and Chrome find a backend on the same computer automatically. A physical phone needs the computer's address on the local network:
+
+```bash
+# in backend_prediction_model
+python -m uvicorn main:app --host 0.0.0.0
+
+# in heart_disease_predicion_app
+flutter run --dart-define=API_URL=http://<computer-ip>:8000
+```
+
+To run the tests: `flutter test`
+
+## Input values
+
+`heart.csv` is a cleaned copy of the UCI Cleveland heart disease data. Its category codes start at 0 and differ from the original UCI files, which for example use 3, 6 and 7 for `thal`. The API rejects values outside the ranges below.
+
+| Field | Meaning | Values |
+|---|---|---|
+| `age` | Age in years | 18 to 100 |
+| `sex` | Sex | 0 = female, 1 = male |
+| `cp` | Chest pain | 0 = typical angina, 1 = atypical angina, 2 = non-anginal pain, 3 = no chest pain (asymptomatic) |
+| `trestbps` | Resting blood pressure (mm Hg) | 70 to 250 |
+| `chol` | Serum cholesterol (mg/dl) | 100 to 600 |
+| `fbs` | Fasting blood sugar over 120 mg/dl | 0 = no, 1 = yes |
+| `restecg` | Resting ECG | 0 = normal, 1 = ST-T wave abnormality, 2 = left ventricular hypertrophy |
+| `thalach` | Maximum heart rate (bpm) | 60 to 220 |
+| `exang` | Exercise-induced angina | 0 = no, 1 = yes |
+| `oldpeak` | ST depression (mm) | 0 to 10 |
+| `slope` | Slope of the peak exercise ST segment | 0 = upsloping, 1 = flat, 2 = downsloping |
+| `ca` | Major vessels seen on fluoroscopy | 0 to 3 |
+| `thal` | Thallium stress test | 0 = normal, 1 = fixed defect, 2 = reversible defect |
+
+The training target is `condition` (0 = no heart disease, 1 = heart disease).

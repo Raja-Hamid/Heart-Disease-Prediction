@@ -1,11 +1,11 @@
 {
-    "name": "heart_disease_predicion_app",
-    "short_name": "heart_disease_predicion_app",
+    "name": "HeartGuard AI",
+    "short_name": "HeartGuard AI",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Heart disease risk estimates from two machine learning models.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
