@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
+
+import '../models/heart_field.dart';
 import '../services/api_service.dart';
+import '../theme.dart';
+import '../widgets/gradient_scaffold.dart';
 import 'result_screen.dart';
 
 class InputScreen extends StatefulWidget {
-  const InputScreen({super.key});
+  const InputScreen({super.key, this.apiService});
+
+  /// Replaced in tests.
+  final ApiService? apiService;
 
   @override
   State<InputScreen> createState() => _InputScreenState();
@@ -13,217 +19,242 @@ class InputScreen extends StatefulWidget {
 
 class _InputScreenState extends State<InputScreen> {
   final _formKey = GlobalKey<FormState>();
-  final ApiService apiService = ApiService();
 
-  final Map<String, TextEditingController> controllers = {
-    "age": TextEditingController(),
-    "sex": TextEditingController(),
-    "cp": TextEditingController(),
-    "trestbps": TextEditingController(),
-    "chol": TextEditingController(),
-    "fbs": TextEditingController(),
-    "restecg": TextEditingController(),
-    "thalach": TextEditingController(),
-    "exang": TextEditingController(),
-    "oldpeak": TextEditingController(),
-    "slope": TextEditingController(),
-    "ca": TextEditingController(),
-    "thal": TextEditingController(),
+  // This screen's own messenger, so its messages disappear with it.
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  late final ApiService _api = widget.apiService ?? ApiService();
+
+  final Map<String, TextEditingController> _numbers = {
+    for (final field in heartFields)
+      if (field.options == null) field.key: TextEditingController(),
   };
+  final Map<String, int?> _choices = {};
+  bool _isLoading = false;
 
-  final Map<String, dynamic> lowRiskInput = {
-    "age": 45,
-    "sex": 0,
-    "cp": 0,
-    "trestbps": 120,
-    "chol": 200,
-    "fbs": 0,
-    "restecg": 0,
-    "thalach": 170,
-    "exang": 0,
-    "oldpeak": 0.5,
-    "slope": 2,
-    "ca": 0,
-    "thal": 3
-  };
+  @override
+  void dispose() {
+    for (final controller in _numbers.values) {
+      controller.dispose();
+    }
+    _api.close();
+    super.dispose();
+  }
 
-  final Map<String, dynamic> highRiskInput = {
-    "age": 68,
-    "sex": 1,
-    "cp": 3,
-    "trestbps": 160,
-    "chol": 280,
-    "fbs": 1,
-    "restecg": 1,
-    "thalach": 110,
-    "exang": 1,
-    "oldpeak": 3.5,
-    "slope": 0,
-    "ca": 2,
-    "thal": 2
-  };
+  void _loadSample(Map<String, num> sample) {
+    final oldNumbers = _numbers.map((key, c) => MapEntry(key, c.text));
+    final oldChoices = Map.of(_choices);
+    final hadValues =
+        oldNumbers.values.any((text) => text.isNotEmpty) ||
+        oldChoices.values.any((code) => code != null);
 
-  Widget buildNumberField(String label, String key, {bool isDouble = false}) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 8.h),
-      child: TextFormField(
-        controller: controllers[key],
-        style: TextStyle(color: Colors.white, fontSize: 18.sp),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: TextStyle(color: Colors.white70),
-          enabledBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.white.withAlpha(50)),
-            borderRadius: BorderRadius.circular(15.r),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderSide: BorderSide(color: Colors.white),
-            borderRadius: BorderRadius.circular(15.r),
-          ),
-          filled: true,
-          fillColor: Colors.white.withAlpha(25),
-        ),
-        keyboardType: TextInputType.numberWithOptions(
-          decimal: isDouble,
-          signed: false,
-        ),
-        validator: (val) {
-          if (val == null || val.isEmpty) return "Please enter $label";
-          if (!isDouble && int.tryParse(val) == null) return "Enter valid number";
-          if (isDouble && double.tryParse(val) == null) return "Enter valid number";
-          return null;
-        },
-      ),
+    _fill(
+      sample.map((key, value) => MapEntry(key, '$value')),
+      sample.map((key, value) => MapEntry(key, value.toInt())),
     );
+    // Clears old errors once the fields have rebuilt with the new values.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _formKey.currentState?.validate(),
+    );
+
+    _messengerKey.currentState?.hideCurrentSnackBar();
+    if (hadValues) {
+      _showMessage(
+        'Your values were replaced with the sample.',
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () {
+            if (mounted) _fill(oldNumbers, oldChoices);
+          },
+        ),
+      );
+    }
   }
-  void fillInputs(Map<String, dynamic> data) {
-    data.forEach((key, value) {
-      controllers[key]!.text = value.toString();
-    });
-  }
-  Map<String, dynamic> getInputData() {
-    final Map<String, dynamic> inputData = {};
-    controllers.forEach((key, controller) {
-      if (key == "oldpeak") {
-        inputData[key] = double.tryParse(controller.text) ?? 0.0;
-      } else {
-        inputData[key] = int.tryParse(controller.text) ?? 0;
+
+  void _fill(Map<String, String> numbers, Map<String, int?> choices) {
+    setState(() {
+      for (final field in heartFields) {
+        if (field.options == null) {
+          _numbers[field.key]!.text = numbers[field.key] ?? '';
+        } else {
+          _choices[field.key] = choices[field.key];
+        }
       }
     });
-    return inputData;
+  }
+
+  void _showMessage(String message, {SnackBarAction? action}) {
+    _messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: action,
+          persist: false,
+          duration: const Duration(seconds: 6),
+        ),
+      );
+  }
+
+  Future<void> _submit() async {
+    if (_isLoading) return;
+    FocusScope.of(context).unfocus();
+
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      double top(FormFieldState<Object?> field) =>
+          (field.context.findRenderObject()! as RenderBox)
+              .localToGlobal(Offset.zero)
+              .dy;
+      final first = invalid.reduce((a, b) => top(a) <= top(b) ? a : b);
+      Scrollable.ensureVisible(
+        first.context,
+        alignment: 0.1,
+        duration: const Duration(milliseconds: 300),
+      );
+      _showMessage('Check the highlighted fields.');
+      return;
+    }
+
+    final input = <String, num>{
+      for (final field in heartFields)
+        field.key: field.options == null
+            ? field.parse(_numbers[field.key]!.text)!
+            : _choices[field.key]!,
+    };
+
+    _messengerKey.currentState?.hideCurrentSnackBar();
+    setState(() => _isLoading = true);
+    try {
+      final result = await _api.predict(input);
+      // Not current means the user has gone back while waiting.
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      Get.to<void>(() => ResultScreen(result: result));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      _showMessage(
+        e.message,
+        action: SnackBarAction(
+          label: 'Retry',
+          onPressed: () {
+            if (mounted) _submit();
+          },
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Widget _buildField(HeartField field) {
+    final options = field.options;
+    if (options == null) {
+      return TextFormField(
+        key: ValueKey(field.key),
+        controller: _numbers[field.key],
+        enabled: !_isLoading,
+        style: const TextStyle(color: Colors.white, fontSize: 18),
+        keyboardType: TextInputType.numberWithOptions(decimal: field.isDecimal),
+        textInputAction: TextInputAction.next,
+        autovalidateMode: AutovalidateMode.onUnfocus,
+        decoration: InputDecoration(
+          labelText: field.label,
+          helperText: '${field.min} to ${field.max} ${field.unit}',
+        ),
+        validator: field.validate,
+      );
+    }
+
+    return DropdownButtonFormField<int>(
+      key: ValueKey(field.key),
+      initialValue: _choices[field.key],
+      isExpanded: true,
+      itemHeight: null,
+      isDense: false,
+      dropdownColor: AppColors.navyLight,
+      iconEnabledColor: Colors.white70,
+      style: const TextStyle(color: Colors.white, fontSize: 18),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      decoration: InputDecoration(
+        labelText: field.label,
+        helperText: field.hint,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      ),
+      items: [
+        for (final MapEntry(key: code, value: text) in options.entries)
+          DropdownMenuItem(value: code, child: Text(text)),
+      ],
+      onChanged: _isLoading
+          ? null
+          : (code) => setState(() => _choices[field.key] = code),
+      validator: (code) => code == null ? 'Choose an option' : null,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        title: const Text(
-          "Heart Disease Prediction",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: Colors.white),
-      ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        padding: EdgeInsets.all(20.r),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0A1D37), Color(0xFF1E3A6E)],
-          ),
-        ),
-        child: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              children: [
-                Text(
-                  'Enter Your Details',
-                  style: TextStyle(
-                    fontSize: 28.sp,
+    return ScaffoldMessenger(
+      key: _messengerKey,
+      child: GradientScaffold(
+        title: 'New Prediction',
+        bottomBar: FilledButton(
+          onPressed: _isLoading ? null : _submit,
+          child: _isLoading
+              ? const SizedBox.square(
+                  dimension: 26,
+                  child: CircularProgressIndicator(
                     color: Colors.white,
-                    fontWeight: FontWeight.bold,
+                    semanticsLabel: 'Getting your prediction',
                   ),
-                  textAlign: TextAlign.center,
+                )
+              : const Text('Predict'),
+        ),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Enter Your Details',
+                style: TextStyle(
+                  fontSize: 28,
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
                 ),
-                SizedBox(height: 20.h),
-                buildNumberField("Age", "age"),
-                buildNumberField("Sex (0=F, 1=M)", "sex"),
-                buildNumberField("Chest Pain (cp)", "cp"),
-                buildNumberField("Resting BP (trestbps)", "trestbps"),
-                buildNumberField("Cholesterol (chol)", "chol"),
-                buildNumberField("Fasting Blood Sugar >120 mg/dl (fbs)", "fbs"),
-                buildNumberField("Resting ECG (restecg)", "restecg"),
-                buildNumberField("Max Heart Rate (thalach)", "thalach"),
-                buildNumberField("Exercise Induced Angina (exang)", "exang"),
-                buildNumberField("ST Depression (oldpeak)", "oldpeak", isDouble: true),
-                buildNumberField("Slope of ST (slope)", "slope"),
-                buildNumberField("Major Vessels (ca)", "ca"),
-                buildNumberField("Thalassemia (thal)", "thal"),
-                SizedBox(height: 20.h),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => fillInputs(lowRiskInput),
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.green),
-                        child: const Text("Low Risk"),
-                      ),
-                    ),
-                    SizedBox(width: 10.w),
-                    Expanded(
-                      child: ElevatedButton(
-                        onPressed: () => fillInputs(highRiskInput),
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.redAccent),
-                        child: const Text("High Risk"),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 20.h),
-
-                GestureDetector(
-                  onTap: () async {
-                    if (_formKey.currentState!.validate()) {
-                      final result = await apiService.predict(getInputData());
-                      Get.to(() => ResultScreen(result: result));
-                    }
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.symmetric(vertical: 18.h),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFF4757),
-                      borderRadius: BorderRadius.circular(20.r),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withAlpha(75),
-                          blurRadius: 20.r,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      'Predict',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20.sp,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Just trying it out? Load an example:',
+                style: TextStyle(color: Colors.white70),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () => _loadSample(lowRiskSample),
+                    child: const Text('Low-risk sample'),
                   ),
+                  OutlinedButton(
+                    onPressed: _isLoading
+                        ? null
+                        : () => _loadSample(highRiskSample),
+                    child: const Text('High-risk sample'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              for (final field in heartFields)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: _buildField(field),
                 ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
