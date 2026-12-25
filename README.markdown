@@ -11,9 +11,12 @@ Repeated 5-fold cross-validation (10 repeats) on the 297 rows of `heart.csv`:
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|---|
 | Logistic regression | 0.842 | 0.857 | 0.794 | 0.823 | 0.909 |
+| Neural network (ANN) | 0.837 | 0.851 | 0.787 | 0.816 | 0.883 |
 | Decision tree (depth 3) | 0.787 | 0.800 | 0.727 | 0.758 | 0.836 |
 
-`model_training.py` prints these figures and saves them to `models/metrics.json`.
+`model_training.py` and `ann_training.py` print these figures and save them to `models/metrics.json` and `models/ann_metrics.json`.
+
+The neural network and logistic regression are too close to separate on accuracy: in a smaller check on 10 folds, changing only the network's random seed moved its accuracy between 0.820 and 0.845, against 0.838 for logistic regression. Logistic regression had the higher ROC-AUC with all three seeds tried.
 
 ## Backend
 
@@ -51,6 +54,17 @@ Open http://127.0.0.1:8000/docs to try the API in a browser. Predictions are sen
 To retrain the models: `python model_training.py`
 
 To run the tests: `pip install -r requirements-dev.txt`, then `python -m pytest`
+
+### Neural network
+
+`ann_training.py` trains the neural network from the project proposal in Keras (16 and 8 ReLU units, 20% dropout, early stopping) and scores it on the same cross-validation folds as the other models. The API does not use it yet, so TensorFlow is a separate, large install:
+
+```bash
+pip install -r requirements-ann.txt
+python ann_training.py            # takes a few minutes
+```
+
+It has 22 inputs rather than 13, because one-hot encoding splits the four category fields into 13 columns.
 
 ## Mobile app
 

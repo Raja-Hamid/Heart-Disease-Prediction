@@ -17,6 +17,8 @@ Backend (Python 3.10 to 3.14, from `backend_prediction_model/`):
 pip install -r requirements-dev.txt     # requirements.txt plus test tools
 python -m uvicorn main:app --reload     # POST http://127.0.0.1:8000/predict, docs at /docs
 python model_training.py                # overwrites models/*.pkl and metrics.json
+pip install -r requirements-ann.txt     # adds TensorFlow, only needed for the ANN
+python ann_training.py                  # overwrites models/ann_*; takes a few minutes
 python -m pytest                        # one test: python -m pytest -k "missing_field"
 ```
 
@@ -40,10 +42,12 @@ Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → bot
 
 **Models:** `logistic_model.pkl` is a pipeline that includes its own scaling and one-hot encoding; `decision_tree.pkl` takes the raw columns. Both need a DataFrame with named columns. The tree is deliberately depth-limited, because an unlimited one memorises the data and only outputs 0 or 1. The accuracy shown in the app comes from `models/metrics.json`, so commit it together with the `.pkl` files. The files are tied to the scikit-learn version pinned in `requirements.txt`; retrain after changing it.
 
+**ANN:** `AnnClassifier` in `ann_training.py` wraps the Keras network as a scikit-learn model so that `evaluate()` in `model_training.py` scores every model on the same folds. Send new models (ANFIS) through `evaluate()` too, or the comparison is not paired. The API does not load the ANN, and `requirements.txt` stays free of TensorFlow. `test_ann.py` is skipped when TensorFlow is missing.
+
 **Flutter:** GetX is used only for routing (`AppRoutes`); state is plain `StatefulWidget`. `ResultScreen` is opened with `Get.to` because it takes the result as a constructor argument. Colours and input styling are in `lib/theme.dart`, and every screen uses `GradientScaffold`, which scrolls when content does not fit.
 
 **Keep the form fields in a `Column`, not a `ListView`.** A lazy list unmounts fields that are scrolled away, and `Form` then skips validating them.
 
 ## Project direction
 
-`Project_Proposal.tex` is the proposal for a university course project (Neural Networks & Fuzzy Logic): compare a Keras ANN with an ANFIS model on this dataset, add SHAP explanations, and serve the better model through this FastAPI and Flutter stack. None of the ANN, ANFIS or SHAP work is in the repo yet. `Reference Format.tex` is a report on an unrelated topic, kept as the LaTeX formatting template.
+`Project_Proposal.tex` is the proposal for a university course project (Neural Networks & Fuzzy Logic): compare a Keras ANN with an ANFIS model on this dataset, add SHAP explanations, and serve the better model through this FastAPI and Flutter stack. The ANN is trained and evaluated; ANFIS, the comparison report, SHAP and serving the better model are not in the repo yet. `Reference Format.tex` is a report on an unrelated topic, kept as the LaTeX formatting template.
