@@ -17,9 +17,11 @@ Backend (Python 3.10 to 3.14, from `backend_prediction_model/`):
 pip install -r requirements-dev.txt     # requirements.txt plus test tools
 python -m uvicorn main:app --reload     # POST http://127.0.0.1:8000/predict, docs at /docs
 python model_training.py                # overwrites models/*.pkl and metrics.json
-pip install -r requirements-ann.txt     # adds TensorFlow, only needed for the ANN
+pip install -r requirements-ann.txt     # adds TensorFlow, Matplotlib and SHAP, not needed by the API
 python ann_training.py                  # overwrites models/ann_*; takes a few minutes
 python anfis_training.py                # overwrites models/anfis_*; a few seconds, no TensorFlow
+python compare_models.py                # rewrites reports/ (comparison); run after any retraining
+python explain_ann.py                   # rewrites reports/ (SHAP)
 python -m pytest                        # one test: python -m pytest -k "missing_field"
 ```
 
@@ -53,4 +55,4 @@ Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → bot
 
 ## Project direction
 
-`Project_Proposal.tex` is the proposal for a university course project (Neural Networks & Fuzzy Logic): compare a Keras ANN with an ANFIS model on this dataset, add SHAP explanations, and serve the better model through this FastAPI and Flutter stack. The ANN and ANFIS are trained and evaluated; the comparison report, SHAP and serving the better model are not in the repo yet. `Reference Format.tex` is a report on an unrelated topic, kept as the LaTeX formatting template.
+`Project_Proposal.tex` is the proposal for a university course project (Neural Networks & Fuzzy Logic): compare a Keras ANN with an ANFIS model on this dataset, add SHAP explanations, and serve the better model through this FastAPI and Flutter stack. The ANN and ANFIS are trained and evaluated; the comparison and SHAP results are in `backend_prediction_model/reports/`. Serving the better model is not done yet. `Reference Format.tex` is a report on an unrelated topic, kept as the LaTeX formatting template.

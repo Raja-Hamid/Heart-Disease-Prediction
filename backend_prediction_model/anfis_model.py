@@ -20,7 +20,7 @@ MIN_WIDTH = 0.05
 
 def select_features(X, y, count, seed):
     """Names of the best features by correlation and mutual information."""
-    correlation = X.corrwith(y).abs()
+    correlation = X.corrwith(pd.Series(y, index=X.index)).abs()
     information = mutual_info_classif(
         X, y, discrete_features=X.nunique() <= 5, random_state=seed
     )
@@ -43,7 +43,7 @@ class AnfisClassifier(ClassifierMixin, BaseEstimator):
         self.classes_ = np.array([0, 1])
         self.selected_ = select_features(X, y, self.features, self.seed)
         self.scaler_ = MinMaxScaler(clip=True).fit(X[self.selected_])
-        inputs, target = self._scale(X), y.to_numpy(float)
+        inputs, target = self._scale(X), np.asarray(y, float)
 
         # One rule for every combination of terms.
         self.rules_ = np.array(list(product(range(len(TERMS)), repeat=self.features)))

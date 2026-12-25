@@ -75,8 +75,8 @@ class AnnClassifier(ClassifierMixin, BaseEstimator):
         self.network_ = build_network(inputs.shape[1])
         self.history_ = self.network_.fit(
             inputs,
-            y_fit.to_numpy(),
-            validation_data=(self.preprocessor_.transform(X_stop), y_stop.to_numpy()),
+            np.asarray(y_fit),
+            validation_data=(self.preprocessor_.transform(X_stop), np.asarray(y_stop)),
             epochs=self.epochs,
             batch_size=self.batch_size,
             callbacks=[

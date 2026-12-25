@@ -64,16 +64,20 @@ def split_data(X, y):
     return train_test_split(X, y, test_size=0.2, random_state=SEED, stratify=y)
 
 
+def folds():
+    """The cross-validation folds that every model is scored on."""
+    # With only 297 rows a single split is mostly luck, so the
+    # cross-validated numbers are the ones to quote.
+    return StratifiedKFold(n_splits=10, shuffle=True, random_state=SEED)
+
+
 def evaluate(name, model, X, y, n_jobs=None):
     """Fit the model on the training split and return its metrics.
 
     Every model goes through here so that all of them see the same folds.
     """
-    # With only 297 rows a single split is mostly luck, so the
-    # cross-validated numbers are the ones to quote.
-    cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=SEED)
     scores = cross_validate(
-        model, X, y, cv=cv, scoring=SCORING, n_jobs=n_jobs, error_score="raise"
+        model, X, y, cv=folds(), scoring=SCORING, n_jobs=n_jobs, error_score="raise"
     )
 
     X_train, X_test, y_train, y_test = split_data(X, y)

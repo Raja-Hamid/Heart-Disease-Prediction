@@ -78,6 +78,16 @@ This trains a first-order Sugeno ANFIS with three Gaussian terms (Low, Medium, H
 
 Training the membership functions does not help on this little data. The same model with fixed, evenly spaced terms (`epochs=1, step=0, ridge=3`) scores 0.809 accuracy and 0.867 ROC-AUC in the 10-fold cross-validation, against 0.779 and 0.852 when they are trained.
 
+### Comparison and explanation
+
+The written results are in [`reports/comparison.md`](backend_prediction_model/reports/comparison.md) (scores, significance tests, confusion matrices, ROC and training curves) and [`reports/shap.md`](backend_prediction_model/reports/shap.md) (which fields drive the neural network). To write them again after retraining:
+
+```bash
+pip install -r requirements-ann.txt
+python compare_models.py
+python explain_ann.py
+```
+
 ## Mobile app
 
 Requires Flutter 3.38 or later. Start the backend first.
