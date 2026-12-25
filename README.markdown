@@ -13,8 +13,9 @@ Mean of a stratified 10-fold cross-validation on the 297 rows of `heart.csv`:
 | Logistic regression | 0.852 | 0.879 | 0.796 | 0.833 | 0.906 |
 | Neural network (ANN) | 0.839 | 0.848 | 0.797 | 0.818 | 0.874 |
 | Decision tree (depth 3) | 0.786 | 0.797 | 0.733 | 0.759 | 0.843 |
+| Neuro-fuzzy (ANFIS) | 0.779 | 0.804 | 0.697 | 0.740 | 0.852 |
 
-`model_training.py` and `ann_training.py` print these figures and save them to `models/metrics.json` and `models/ann_metrics.json`.
+The training scripts (`model_training.py`, `ann_training.py`, `anfis_training.py`) print these figures and save them to the `metrics.json` files in `models/`.
 
 The neural network and logistic regression are too close to separate on accuracy: in a separate check (5-fold, repeated twice), changing only the network's random seed moved its accuracy between 0.820 and 0.845, against 0.838 for logistic regression. Logistic regression had the higher ROC-AUC with all three seeds tried.
 
@@ -65,6 +66,17 @@ python ann_training.py            # takes a few minutes
 ```
 
 It has 22 inputs rather than 13, because one-hot encoding splits the four category fields into 13 columns.
+
+### Neuro-fuzzy model
+
+```bash
+python anfis_training.py          # needs only requirements.txt
+python anfis_tuning.py            # optional: compares the settings, changes no files
+```
+
+This trains a first-order Sugeno ANFIS with three Gaussian terms (Low, Medium, High) for each of the four most informative fields: `ca`, `thal`, `cp` and `thalach`. Its IF-THEN rules are written to `models/anfis_rules.txt`. It is implemented in `anfis_model.py` because the `anfis` package only runs on Python 2. The API does not use it yet.
+
+Training the membership functions does not help on this little data. The same model with fixed, evenly spaced terms (`epochs=1, step=0, ridge=3`) scores 0.809 accuracy and 0.867 ROC-AUC in the 10-fold cross-validation, against 0.779 and 0.852 when they are trained.
 
 ## Mobile app
 

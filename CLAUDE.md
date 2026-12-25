@@ -19,6 +19,7 @@ python -m uvicorn main:app --reload     # POST http://127.0.0.1:8000/predict, do
 python model_training.py                # overwrites models/*.pkl and metrics.json
 pip install -r requirements-ann.txt     # adds TensorFlow, only needed for the ANN
 python ann_training.py                  # overwrites models/ann_*; takes a few minutes
+python anfis_training.py                # overwrites models/anfis_*; a few seconds, no TensorFlow
 python -m pytest                        # one test: python -m pytest -k "missing_field"
 ```
 
@@ -42,7 +43,9 @@ Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → bot
 
 **Models:** `logistic_model.pkl` is a pipeline that includes its own scaling and one-hot encoding; `decision_tree.pkl` takes the raw columns. Both need a DataFrame with named columns. The tree is deliberately depth-limited, because an unlimited one memorises the data and only outputs 0 or 1. The accuracy shown in the app comes from `models/metrics.json`, so commit it together with the `.pkl` files. The files are tied to the scikit-learn version pinned in `requirements.txt`; retrain after changing it.
 
-**ANN:** `AnnClassifier` in `ann_training.py` wraps the Keras network as a scikit-learn model so that `evaluate()` in `model_training.py` scores every model on the same folds. Send new models (ANFIS) through `evaluate()` too, or the comparison is not paired. The API does not load the ANN, and `requirements.txt` stays free of TensorFlow. `test_ann.py` is skipped when TensorFlow is missing.
+**ANN:** `AnnClassifier` in `ann_training.py` wraps the Keras network as a scikit-learn model so that `evaluate()` in `model_training.py` scores every model on the same folds. Send any new model through `evaluate()` too, or the comparison is not paired. The API does not load the ANN, and `requirements.txt` stays free of TensorFlow. `test_ann.py` is skipped when TensorFlow is missing.
+
+**ANFIS:** `anfis_model.py` is a NumPy implementation (the PyPI `anfis` package is Python 2 only); `AnfisClassifier` stays in its own module so that the pickle can be loaded elsewhere. `anfis_tuning.py` compares settings on the 80% training split only; training the membership functions scored slightly worse there than leaving them fixed, but the proposal requires hybrid learning. Consequents are solved around the average risk, so rules without patients fall back to it rather than to 0 ("healthy").
 
 **Flutter:** GetX is used only for routing (`AppRoutes`); state is plain `StatefulWidget`. `ResultScreen` is opened with `Get.to` because it takes the result as a constructor argument. Colours and input styling are in `lib/theme.dart`, and every screen uses `GradientScaffold`, which scrolls when content does not fit.
 
@@ -50,4 +53,4 @@ Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → bot
 
 ## Project direction
 
-`Project_Proposal.tex` is the proposal for a university course project (Neural Networks & Fuzzy Logic): compare a Keras ANN with an ANFIS model on this dataset, add SHAP explanations, and serve the better model through this FastAPI and Flutter stack. The ANN is trained and evaluated; ANFIS, the comparison report, SHAP and serving the better model are not in the repo yet. `Reference Format.tex` is a report on an unrelated topic, kept as the LaTeX formatting template.
+`Project_Proposal.tex` is the proposal for a university course project (Neural Networks & Fuzzy Logic): compare a Keras ANN with an ANFIS model on this dataset, add SHAP explanations, and serve the better model through this FastAPI and Flutter stack. The ANN and ANFIS are trained and evaluated; the comparison report, SHAP and serving the better model are not in the repo yet. `Reference Format.tex` is a report on an unrelated topic, kept as the LaTeX formatting template.
