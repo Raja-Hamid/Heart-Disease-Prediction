@@ -6,17 +6,17 @@ This is a student project for education only. It is not a medical diagnosis.
 
 ## Model performance
 
-Repeated 5-fold cross-validation (10 repeats) on the 297 rows of `heart.csv`:
+Mean of a stratified 10-fold cross-validation on the 297 rows of `heart.csv`:
 
 | Model | Accuracy | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|---|
-| Logistic regression | 0.842 | 0.857 | 0.794 | 0.823 | 0.909 |
-| Neural network (ANN) | 0.837 | 0.851 | 0.787 | 0.816 | 0.883 |
-| Decision tree (depth 3) | 0.787 | 0.800 | 0.727 | 0.758 | 0.836 |
+| Logistic regression | 0.852 | 0.879 | 0.796 | 0.833 | 0.906 |
+| Neural network (ANN) | 0.839 | 0.848 | 0.797 | 0.818 | 0.874 |
+| Decision tree (depth 3) | 0.786 | 0.797 | 0.733 | 0.759 | 0.843 |
 
 `model_training.py` and `ann_training.py` print these figures and save them to `models/metrics.json` and `models/ann_metrics.json`.
 
-The neural network and logistic regression are too close to separate on accuracy: in a smaller check on 10 folds, changing only the network's random seed moved its accuracy between 0.820 and 0.845, against 0.838 for logistic regression. Logistic regression had the higher ROC-AUC with all three seeds tried.
+The neural network and logistic regression are too close to separate on accuracy: in a separate check (5-fold, repeated twice), changing only the network's random seed moved its accuracy between 0.820 and 0.845, against 0.838 for logistic regression. Logistic regression had the higher ROC-AUC with all three seeds tried.
 
 ## Backend
 

@@ -18,7 +18,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from sklearn.model_selection import (
-    RepeatedStratifiedKFold,
+    StratifiedKFold,
     cross_validate,
     train_test_split,
 )
@@ -71,7 +71,7 @@ def evaluate(name, model, X, y, n_jobs=None):
     """
     # With only 297 rows a single split is mostly luck, so the
     # cross-validated numbers are the ones to quote.
-    cv = RepeatedStratifiedKFold(n_splits=5, n_repeats=10, random_state=SEED)
+    cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=SEED)
     scores = cross_validate(
         model, X, y, cv=cv, scoring=SCORING, n_jobs=n_jobs, error_score="raise"
     )
@@ -86,6 +86,8 @@ def evaluate(name, model, X, y, n_jobs=None):
             s: {
                 "mean": round(float(scores[f"test_{s}"].mean()), 3),
                 "std": round(float(scores[f"test_{s}"].std()), 3),
+                # Same fold order for every model, for paired comparisons.
+                "folds": scores[f"test_{s}"].round(4).tolist(),
             }
             for s in SCORING
         },
