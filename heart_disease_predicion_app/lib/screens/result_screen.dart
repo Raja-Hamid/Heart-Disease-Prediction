@@ -21,7 +21,7 @@ class ResultScreen extends StatelessWidget {
           const SizedBox(height: 16),
           _ModelCard(title: 'Logistic Regression', model: result.logistic),
           const SizedBox(height: 16),
-          _ModelCard(title: 'Decision Tree', model: result.tree),
+          _ModelCard(title: 'Neural Network', model: result.ann),
           const SizedBox(height: 24),
           const Disclaimer(),
         ],
@@ -42,8 +42,8 @@ class _Summary extends StatelessWidget {
         Icons.help_outline,
         AppColors.inconclusive,
         'Inconclusive',
-        'The two models disagree. Logistic regression has been the more '
-            'accurate of the two in testing, but treat this result with care.',
+        'The two models disagree, and neither is clearly the more accurate, '
+            'so treat this result with care.',
       ),
       PredictionResult(logistic: ModelResult(hasDisease: true)) => (
         Icons.warning_amber_rounded,

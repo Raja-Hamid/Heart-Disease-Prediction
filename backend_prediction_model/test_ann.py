@@ -10,6 +10,7 @@ pytest.importorskip("tensorflow", reason="needs requirements-ann.txt")
 import keras
 from sklearn.metrics import accuracy_score
 
+from ann_model import AnnModel
 from ann_training import AnnClassifier
 from model_training import MODELS_DIR, load_data, split_data
 from test_main import HIGH_RISK, LOW_RISK
@@ -41,6 +42,13 @@ def test_saved_model_gives_the_recorded_test_accuracy():
     recorded = json.loads((MODELS_DIR / "ann_metrics.json").read_text())
     accuracy = accuracy_score(y_test, saved_model_probability(X_test) >= 0.5)
     assert round(accuracy, 3) == recorded["ann_model"]["test_split"]["accuracy"]
+
+
+def test_api_version_gives_the_same_answers_as_keras():
+    X, _ = load_data()
+    np.testing.assert_allclose(
+        AnnModel(MODELS_DIR).probability(X), saved_model_probability(X), atol=1e-5
+    )
 
 
 def test_training_is_repeatable():

@@ -99,6 +99,11 @@ class AnnClassifier(ClassifierMixin, BaseEstimator):
         return (self.predict_proba(X)[:, 1] >= 0.5).astype(int)
 
 
+def save_weights(network):
+    """Write the weights in the form that ann_model.py runs without TensorFlow."""
+    np.savez(MODELS_DIR / "ann_weights.npz", *network.get_weights())
+
+
 def main():
     X, y = load_data()
     model = AnnClassifier()
@@ -106,6 +111,7 @@ def main():
 
     MODELS_DIR.mkdir(exist_ok=True)
     model.network_.save(MODELS_DIR / "ann_model.h5")
+    save_weights(model.network_)
     joblib.dump(model.preprocessor_, MODELS_DIR / "ann_preprocessor.pkl")
     (MODELS_DIR / "ann_metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     (MODELS_DIR / "ann_history.json").write_text(json.dumps(model.history_) + "\n")

@@ -1,6 +1,6 @@
 # Heart Disease Prediction App
 
-Estimates the likelihood of heart disease from 13 health measurements. A FastAPI backend runs two scikit-learn models, a logistic regression and a decision tree, and a Flutter app ("HeartGuard AI") collects the inputs and shows both results.
+Estimates the likelihood of heart disease from 13 health measurements. A FastAPI backend runs two models, a logistic regression and a neural network, and a Flutter app ("HeartGuard AI") collects the inputs and shows both results.
 
 This is a student project for education only. It is not a medical diagnosis.
 
@@ -52,13 +52,15 @@ Open http://127.0.0.1:8000/docs to try the API in a browser. Predictions are sen
 }
 ```
 
-To retrain the models: `python model_training.py`
+`POST /predict` answers with a prediction (1 = heart disease), a probability of heart disease and the cross-validated accuracy for each model, as `logistic_*` and `ann_*`.
+
+To retrain the logistic regression and the decision tree: `python model_training.py`. The decision tree is only used in the comparison.
 
 To run the tests: `pip install -r requirements-dev.txt`, then `python -m pytest`
 
 ### Neural network
 
-`ann_training.py` trains the neural network from the project proposal in Keras (16 and 8 ReLU units, 20% dropout, early stopping) and scores it on the same cross-validation folds as the other models. The API does not use it yet, so TensorFlow is a separate, large install:
+`ann_training.py` trains the neural network from the project proposal in Keras (16 and 8 ReLU units, 20% dropout, early stopping) and scores it on the same cross-validation folds as the other models. The API runs the saved network with NumPy (`ann_model.py`), so TensorFlow, a large install, is only needed for training:
 
 ```bash
 pip install -r requirements-ann.txt
@@ -74,7 +76,7 @@ python anfis_training.py          # needs only requirements.txt
 python anfis_tuning.py            # optional: compares the settings, changes no files
 ```
 
-This trains a first-order Sugeno ANFIS with three Gaussian terms (Low, Medium, High) for each of the four most informative fields: `ca`, `thal`, `cp` and `thalach`. Its IF-THEN rules are written to `models/anfis_rules.txt`. It is implemented in `anfis_model.py` because the `anfis` package only runs on Python 2. The API does not use it yet.
+This trains a first-order Sugeno ANFIS with three Gaussian terms (Low, Medium, High) for each of the four most informative fields: `ca`, `thal`, `cp` and `thalach`. Its IF-THEN rules are written to `models/anfis_rules.txt`. It is implemented in `anfis_model.py` because the `anfis` package only runs on Python 2. The API does not use it, because the neural network scored better on average.
 
 Training the membership functions does not help on this little data. The same model with fixed, evenly spaced terms (`epochs=1, step=0, ridge=3`) scores 0.809 accuracy and 0.867 ROC-AUC in the 10-fold cross-validation, against 0.779 and 0.852 when they are trained.
 

@@ -15,13 +15,13 @@ import 'package:heart_disease_predicion_app/theme.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-Map<String, num> reply({int logistic = 1, int tree = 1}) => {
+Map<String, num> reply({int logistic = 1, int ann = 1}) => {
   'logistic_prediction': logistic,
   'logistic_probability': logistic == 1 ? 0.8 : 0.2,
   'logistic_accuracy': 0.84,
-  'decision_tree_prediction': tree,
-  'decision_tree_probability': tree, // whole number on purpose
-  'decision_tree_accuracy': 0.79,
+  'ann_prediction': ann,
+  'ann_probability': ann, // whole number on purpose
+  'ann_accuracy': 0.84,
 };
 
 void setScreen(WidgetTester tester, Size size, {double textScale = 1}) {
@@ -266,10 +266,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: appTheme,
-        home: ResultScreen(result: PredictionResult.fromJson(reply(tree: 0))),
+        home: ResultScreen(result: PredictionResult.fromJson(reply(ann: 0))),
       ),
     );
     expect(find.text('Inconclusive'), findsOneWidget);
+    expect(find.text('Neural Network'), findsOneWidget);
     expect(find.textContaining('under 1%'), findsOneWidget);
     expect(find.textContaining('not a medical diagnosis'), findsOneWidget);
   });
