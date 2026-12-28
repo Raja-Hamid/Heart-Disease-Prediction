@@ -25,7 +25,7 @@ python explain_ann.py                   # rewrites reports/ (SHAP)
 python -m pytest                        # one test: python -m pytest -k "missing_field"
 ```
 
-App (Flutter 3.38+, from `heart_disease_predicion_app/`):
+App (Flutter 3.50+, from `heart_disease_predicion_app/`):
 
 ```bash
 flutter pub get    # without this, analyze reports hundreds of false errors

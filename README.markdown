@@ -92,7 +92,7 @@ python explain_ann.py
 
 ## Mobile app
 
-Requires Flutter 3.38 or later. Start the backend first.
+Requires Flutter 3.50 or later. Start the backend first.
 
 ```bash
 cd heart_disease_predicion_app
