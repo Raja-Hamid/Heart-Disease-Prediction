@@ -34,10 +34,7 @@ class PredictionResult {
       );
     }
 
-    return PredictionResult(
-      logistic: read('logistic'),
-      ann: read('ann'),
-    );
+    return PredictionResult(logistic: read('logistic'), ann: read('ann'));
   }
 
   final ModelResult logistic;
