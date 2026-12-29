@@ -15,7 +15,7 @@ class ModelResult {
 }
 
 class PredictionResult {
-  const PredictionResult({required this.logistic, required this.tree});
+  const PredictionResult({required this.logistic, required this.ann});
 
   /// Throws a [FormatException] if the response is not the expected shape.
   factory PredictionResult.fromJson(Object? json) {
@@ -36,12 +36,12 @@ class PredictionResult {
 
     return PredictionResult(
       logistic: read('logistic'),
-      tree: read('decision_tree'),
+      ann: read('ann'),
     );
   }
 
   final ModelResult logistic;
-  final ModelResult tree;
+  final ModelResult ann;
 
-  bool get modelsAgree => logistic.hasDisease == tree.hasDisease;
+  bool get modelsAgree => logistic.hasDisease == ann.hasDisease;
 }

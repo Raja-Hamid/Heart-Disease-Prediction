@@ -3,7 +3,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from main import app
+from main import ann_model, app, metrics
+from model_training import load_data, split_data
 
 client = TestClient(app)
 
@@ -24,9 +25,16 @@ def test_samples_give_the_result_they_promise(sample, expected):
     assert response.status_code == 200
     body = response.json()
     assert body["logistic_prediction"] == expected
-    assert body["decision_tree_prediction"] == expected
-    assert 0 < body["decision_tree_probability"] < 1
+    assert body["ann_prediction"] == expected
+    assert (body["ann_probability"] >= 0.5) == bool(expected)
     assert 0.5 < body["logistic_accuracy"] < 1
+    assert 0.5 < body["ann_accuracy"] < 1
+
+
+def test_served_network_gives_the_recorded_test_accuracy():
+    _, X_test, _, y_test = split_data(*load_data())
+    accuracy = ((ann_model.probability(X_test) >= 0.5) == y_test).mean()
+    assert round(accuracy, 3) == metrics["ann_model"]["test_split"]["accuracy"]
 
 
 @pytest.mark.parametrize(

@@ -10,11 +10,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from ann_model import AnnModel
+
 MODELS_DIR = Path(__file__).resolve().parent / "models"
 
 log_model = joblib.load(MODELS_DIR / "logistic_model.pkl")
-tree_model = joblib.load(MODELS_DIR / "decision_tree.pkl")
-metrics = json.loads((MODELS_DIR / "metrics.json").read_text())
+ann_model = AnnModel(MODELS_DIR)
+metrics = {
+    **json.loads((MODELS_DIR / "metrics.json").read_text()),
+    **json.loads((MODELS_DIR / "ann_metrics.json").read_text()),
+}
 
 app = FastAPI(title="Heart Disease Prediction API")
 
@@ -84,35 +89,25 @@ class PredictionResponse(BaseModel):
     logistic_prediction: int
     logistic_probability: float
     logistic_accuracy: float
-    decision_tree_prediction: int
-    decision_tree_probability: float
-    decision_tree_accuracy: float
+    ann_prediction: int
+    ann_probability: float
+    ann_accuracy: float
 
 
 def _accuracy(name: str) -> float:
     return metrics[name]["cross_validation"]["accuracy"]["mean"]
 
 
-def _tree_probability(row: pd.DataFrame) -> float:
-    """Share of diseased patients in the matching leaf, slightly smoothed.
-
-    A leaf where every training patient was diseased would otherwise claim to
-    be 100% certain. Smoothing never changes which side of 50% it falls on.
-    """
-    share = tree_model.predict_proba(row)[0][1]
-    count = tree_model.tree_.n_node_samples[tree_model.apply(row)[0]]
-    return float((share * count + 1) / (count + 2))
-
-
 @app.post("/predict", response_model=PredictionResponse)
 def predict(data: HeartData):
     # Selecting by name keeps the columns in the order used for training.
     row = pd.DataFrame([data.model_dump()])[list(log_model.feature_names_in_)]
+    ann_probability = float(ann_model.probability(row)[0])
     return PredictionResponse(
         logistic_prediction=int(log_model.predict(row)[0]),
         logistic_probability=round(float(log_model.predict_proba(row)[0][1]), 2),
         logistic_accuracy=_accuracy("logistic_model"),
-        decision_tree_prediction=int(tree_model.predict(row)[0]),
-        decision_tree_probability=round(_tree_probability(row), 2),
-        decision_tree_accuracy=_accuracy("decision_tree"),
+        ann_prediction=int(ann_probability >= 0.5),
+        ann_probability=round(ann_probability, 2),
+        ann_accuracy=_accuracy("ann_model"),
     )
