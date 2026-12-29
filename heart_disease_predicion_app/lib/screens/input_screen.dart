@@ -4,7 +4,9 @@ import 'package:get/get.dart';
 import '../models/heart_field.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
-import '../widgets/gradient_scaffold.dart';
+import '../widgets/choice_field.dart';
+import '../widgets/ecg.dart';
+import '../widgets/page_scaffold.dart';
 import 'result_screen.dart';
 
 class InputScreen extends StatefulWidget {
@@ -30,6 +32,9 @@ class _InputScreenState extends State<InputScreen> {
   };
   final Map<String, int?> _choices = {};
   bool _isLoading = false;
+
+  /// The label and the input of each field, for scrolling to it.
+  final _questions = {for (final field in heartFields) field.key: GlobalKey()};
 
   @override
   void dispose() {
@@ -59,7 +64,7 @@ class _InputScreenState extends State<InputScreen> {
     _messengerKey.currentState?.hideCurrentSnackBar();
     if (hadValues) {
       _showMessage(
-        'Your values were replaced with the sample.',
+        'Your values were replaced with the example.',
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () {
@@ -99,16 +104,10 @@ class _InputScreenState extends State<InputScreen> {
     if (_isLoading) return;
     FocusScope.of(context).unfocus();
 
-    final invalid = _formKey.currentState!.validateGranularly();
-    if (invalid.isNotEmpty) {
-      double top(FormFieldState<Object?> field) =>
-          (field.context.findRenderObject()! as RenderBox)
-              .localToGlobal(Offset.zero)
-              .dy;
-      final first = invalid.reduce((a, b) => top(a) <= top(b) ? a : b);
+    if (!_formKey.currentState!.validate()) {
+      final first = heartFields.firstWhere((field) => !_isAnswered(field));
       Scrollable.ensureVisible(
-        first.context,
-        alignment: 0.1,
+        _questions[first.key]!.currentContext!,
         duration: const Duration(milliseconds: 300),
       );
       _showMessage('Check the highlighted fields.');
@@ -128,7 +127,7 @@ class _InputScreenState extends State<InputScreen> {
       final result = await _api.predict(input);
       // Not current means the user has gone back while waiting.
       if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
-      Get.to<void>(() => ResultScreen(result: result));
+      Get.to<void>(() => ResultScreen(result: result, input: input));
     } on ApiException catch (e) {
       if (!mounted) return;
       _showMessage(
@@ -145,48 +144,56 @@ class _InputScreenState extends State<InputScreen> {
     }
   }
 
+  /// Leaves the focus alone when someone moves through the form with Tab.
+  void _closeKeyboard() {
+    final focus = FocusManager.instance.primaryFocus;
+    final isTyping =
+        focus?.context?.findAncestorWidgetOfExactType<EditableText>() != null;
+    if (isTyping) focus!.unfocus();
+  }
+
+  bool _isAnswered(HeartField field) => field.options == null
+      ? field.parse(_numbers[field.key]!.text) != null
+      : _choices[field.key] != null;
+
   Widget _buildField(HeartField field) {
-    final options = field.options;
-    if (options == null) {
-      return TextFormField(
+    if (field.options != null) {
+      return ChoiceField(
         key: ValueKey(field.key),
-        controller: _numbers[field.key],
+        field: field,
+        value: _choices[field.key],
         enabled: !_isLoading,
-        style: const TextStyle(color: Colors.white, fontSize: 18),
-        keyboardType: TextInputType.numberWithOptions(decimal: field.isDecimal),
-        textInputAction: TextInputAction.next,
-        autovalidateMode: AutovalidateMode.onUnfocus,
-        decoration: InputDecoration(
-          labelText: field.label,
-          helperText: '${field.min} to ${field.max} ${field.unit}',
-        ),
-        validator: field.validate,
+        onChanged: (code) {
+          _closeKeyboard();
+          setState(() => _choices[field.key] = code);
+        },
       );
     }
 
-    return DropdownButtonFormField<int>(
-      key: ValueKey(field.key),
-      initialValue: _choices[field.key],
-      isExpanded: true,
-      itemHeight: null,
-      isDense: false,
-      dropdownColor: AppColors.navyLight,
-      iconEnabledColor: Colors.white70,
-      style: const TextStyle(color: Colors.white, fontSize: 18),
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      decoration: InputDecoration(
-        labelText: field.label,
-        helperText: field.hint,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    return MergeSemantics(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FieldLabel(field),
+          const SizedBox(height: 10),
+          TextFormField(
+            key: ValueKey(field.key),
+            controller: _numbers[field.key],
+            enabled: !_isLoading,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            keyboardType: TextInputType.numberWithOptions(
+              decimal: field.isDecimal,
+            ),
+            textInputAction: TextInputAction.next,
+            autovalidateMode: AutovalidateMode.onUnfocus,
+            decoration: InputDecoration(
+              suffixText: field.unit,
+              helperText: 'From ${field.min} to ${field.max} ${field.unit}',
+            ),
+            validator: field.validate,
+          ),
+        ],
       ),
-      items: [
-        for (final MapEntry(key: code, value: text) in options.entries)
-          DropdownMenuItem(value: code, child: Text(text)),
-      ],
-      onChanged: _isLoading
-          ? null
-          : (code) => setState(() => _choices[field.key] = code),
-      validator: (code) => code == null ? 'Choose an option' : null,
     );
   }
 
@@ -194,8 +201,13 @@ class _InputScreenState extends State<InputScreen> {
   Widget build(BuildContext context) {
     return ScaffoldMessenger(
       key: _messengerKey,
-      child: GradientScaffold(
-        title: 'New Prediction',
+      child: PageScaffold(
+        title: 'Your test results',
+        header: ListenableBuilder(
+          listenable: Listenable.merge(_numbers.values),
+          builder: (_, _) =>
+              EcgProgress(answered: heartFields.map(_isAnswered).toList()),
+        ),
         bottomBar: FilledButton(
           onPressed: _isLoading ? null : _submit,
           child: _isLoading
@@ -203,57 +215,55 @@ class _InputScreenState extends State<InputScreen> {
                   dimension: 26,
                   child: CircularProgressIndicator(
                     color: Colors.white,
-                    semanticsLabel: 'Getting your prediction',
+                    semanticsLabel: 'Getting your estimate',
                   ),
                 )
-              : const Text('Predict'),
+              : const Text('Get my estimate'),
         ),
         child: Form(
           key: _formKey,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Enter Your Details',
-                style: TextStyle(
-                  fontSize: 28,
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-                textAlign: TextAlign.center,
+                'No results to hand? Fill in an example instead.',
+                style: AppText.body,
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Just trying it out? Load an example:',
-                style: TextStyle(color: Colors.white70),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 12,
+                spacing: 8,
                 runSpacing: 8,
                 children: [
                   OutlinedButton(
                     onPressed: _isLoading
                         ? null
                         : () => _loadSample(lowRiskSample),
-                    child: const Text('Low-risk sample'),
+                    child: const Text('Low-risk example'),
                   ),
                   OutlinedButton(
                     onPressed: _isLoading
                         ? null
                         : () => _loadSample(highRiskSample),
-                    child: const Text('High-risk sample'),
+                    child: const Text('High-risk example'),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              for (final field in heartFields)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: _buildField(field),
+              for (final section in heartSections) ...[
+                const SizedBox(height: 44),
+                Semantics(
+                  header: true,
+                  child: Text(section.title, style: AppText.section),
                 ),
+                const SizedBox(height: 2),
+                Text(section.source, style: AppText.note),
+                for (final field in section.fields)
+                  Padding(
+                    key: _questions[field.key],
+                    padding: const EdgeInsets.only(top: 26),
+                    child: _buildField(field),
+                  ),
+              ],
+              const SizedBox(height: 16),
             ],
           ),
         ),

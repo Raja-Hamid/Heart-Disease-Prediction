@@ -69,6 +69,8 @@ flowchart LR
 
 If the two models disagree, the app says the result is inconclusive.
 
+The app's look comes from ECG print-outs. On the form, each of the 13 answers adds one heartbeat to the strip at the top, and a question that is still open stays a flat line.
+
 | Folder | Contents |
 |---|---|
 | `backend_prediction_model/` | API, training scripts, saved models, reports and tests |
@@ -192,3 +194,7 @@ To run the tests: `flutter test`
 | `thal` | Thallium stress test | 0 = normal, 1 = fixed defect, 2 = reversible defect |
 
 The training target is `condition` (0 = no heart disease, 1 = heart disease).
+
+## Credits
+
+The app uses the typeface [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) under the SIL Open Font License ([licence text](heart_disease_predicion_app/assets/fonts/OFL.txt)).

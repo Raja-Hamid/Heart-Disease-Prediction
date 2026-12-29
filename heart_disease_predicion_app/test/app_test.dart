@@ -69,9 +69,9 @@ void main() {
       sent = jsonDecode(request.body) as Map<String, dynamic>;
       return http.Response(jsonEncode(reply()), 200);
     });
-    await tapText(tester, 'High-risk sample');
+    await tapText(tester, 'High-risk example');
     await tester.pumpAndSettle();
-    await tapText(tester, 'Predict');
+    await tapText(tester, 'Get my estimate');
     await tester.pumpAndSettle();
 
     expect(sent, highRiskSample);
@@ -86,10 +86,10 @@ void main() {
         requests++;
         return http.Response(jsonEncode(reply()), 200);
       });
-      await tapText(tester, 'Low-risk sample');
+      await tapText(tester, 'Low-risk example');
       await tester.pumpAndSettle();
       await typeAge(tester, bad);
-      await tapText(tester, 'Predict');
+      await tapText(tester, 'Get my estimate');
       await tester.pumpAndSettle();
 
       expect(requests, 0);
@@ -105,7 +105,7 @@ void main() {
       requests++;
       return http.Response(jsonEncode(reply()), 200);
     });
-    await tapText(tester, 'Predict');
+    await tapText(tester, 'Get my estimate');
     await tester.pumpAndSettle();
     expect(requests, 0);
     expect(find.text('Choose an option'), findsNWidgets(8));
@@ -116,11 +116,11 @@ void main() {
   ) async {
     await openForm(tester, (_) async => http.Response('', 500));
     await typeAge(tester, '61');
-    await tapText(tester, 'Predict');
+    await tapText(tester, 'Get my estimate');
     await tester.pumpAndSettle();
     expect(find.text('Choose an option'), findsWidgets);
 
-    await tapText(tester, 'Low-risk sample');
+    await tapText(tester, 'Low-risk example');
     await tester.pumpAndSettle();
     expect(find.text('Choose an option'), findsNothing);
     expect(find.text('Enter a value'), findsNothing);
@@ -140,9 +140,9 @@ void main() {
       requests++;
       return pending.future;
     });
-    await tapText(tester, 'Low-risk sample');
+    await tapText(tester, 'Low-risk example');
     await tester.pumpAndSettle();
-    await tapText(tester, 'Predict');
+    await tapText(tester, 'Get my estimate');
     await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -165,15 +165,15 @@ void main() {
   failures.forEach((message, handler) {
     testWidgets('shows "$message" with a retry', (tester) async {
       await openForm(tester, handler);
-      await tapText(tester, 'Low-risk sample');
+      await tapText(tester, 'Low-risk example');
       await tester.pumpAndSettle();
-      await tapText(tester, 'Predict');
+      await tapText(tester, 'Get my estimate');
       await tester.pump(const Duration(seconds: 11));
       await tester.pumpAndSettle();
 
       expect(find.textContaining(message), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
-      expect(find.text('Predict'), findsOneWidget);
+      expect(find.text('Get my estimate'), findsOneWidget);
     });
   });
 
@@ -184,12 +184,12 @@ void main() {
       tester,
       (_) async => http.Response(jsonEncode(reply()), 200),
     );
-    await tapText(tester, 'Low-risk sample');
+    await tapText(tester, 'Low-risk example');
     await tester.pumpAndSettle();
-    await tapText(tester, 'High-risk sample');
+    await tapText(tester, 'High-risk example');
     await tester.pumpAndSettle();
     expect(find.text('Undo'), findsOneWidget);
-    await tester.tap(find.text('Predict'));
+    await tester.tap(find.text('Get my estimate'));
     await tester.pumpAndSettle();
     expect(find.byType(ResultScreen), findsOneWidget);
   });
@@ -201,10 +201,10 @@ void main() {
       requests++;
       return pending.future;
     });
-    await tapText(tester, 'Low-risk sample');
+    await tapText(tester, 'Low-risk example');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Predict'));
-    await tester.tap(find.text('Predict'));
+    await tester.tap(find.text('Get my estimate'));
+    await tester.tap(find.text('Get my estimate'));
     pending.complete(http.Response(jsonEncode(reply()), 200));
     await tester.pumpAndSettle();
     expect(requests, 1);
@@ -222,11 +222,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tapText(tester, 'Low-risk sample');
+    await tapText(tester, 'Low-risk example');
     await tester.pumpAndSettle();
-    await tapText(tester, 'High-risk sample');
+    await tapText(tester, 'High-risk example');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Predict'));
+    await tester.tap(find.text('Get my estimate'));
     await tester.pump();
     Get.back<void>();
     await tester.pump(const Duration(milliseconds: 100));
@@ -262,6 +262,119 @@ void main() {
     }
   });
 
+  for (final (key, label) in [
+    ('trestbps', 'Resting blood pressure'),
+    ('chol', 'Cholesterol'),
+  ]) {
+    testWidgets('an error scrolls to "$label" at 2x text', (tester) async {
+      await openForm(tester, (_) async => http.Response('', 500));
+      setScreen(tester, const Size(360, 640), textScale: 2);
+      await tester.pump();
+      await tapText(tester, 'Low-risk example');
+      await tester.pumpAndSettle();
+      await tester.enterText(field(key), '');
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Get my estimate');
+      await tester.pumpAndSettle();
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('typing keeps its place when the keyboard opens and closes', (
+    tester,
+  ) async {
+    await openForm(tester, (_) async => http.Response('', 500));
+    await tester.ensureVisible(field('age'));
+    await tester.pumpAndSettle();
+    await tester.tap(field('age'));
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('age'), '999');
+    await tester.pumpAndSettle();
+    expect(field('age').hitTestable(), findsOneWidget);
+    final input = find.descendant(
+      of: field('age'),
+      matching: find.byType(EditableText),
+    );
+    bool hasFocus() =>
+        tester.widget<EditableText>(input).focusNode.hasPrimaryFocus;
+    expect(hasFocus(), isTrue);
+
+    // Choosing an option closes the keyboard and checks the number.
+    await tapText(tester, 'Male');
+    await tester.pumpAndSettle();
+    expect(hasFocus(), isFalse);
+    expect(find.text('Enter a whole number from 18 to 100'), findsOneWidget);
+  });
+
+  testWidgets('counts only valid answers as entered', (tester) async {
+    await openForm(tester, (_) async => http.Response('', 500));
+    expect(find.text('0 of 13 results entered'), findsOneWidget);
+    await typeAge(tester, '61');
+    await tapText(tester, 'Female');
+    await tester.pumpAndSettle();
+    expect(find.text('2 of 13 results entered'), findsOneWidget);
+    await typeAge(tester, '999');
+    expect(find.text('1 of 13 results entered'), findsOneWidget);
+    await tapText(tester, 'Low-risk example');
+    await tester.pumpAndSettle();
+    expect(find.text('All 13 results entered'), findsOneWidget);
+  });
+
+  testWidgets('a choice can be changed and is announced', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openForm(tester, (_) async => http.Response('', 500));
+    for (final (tapped, other) in [('Male', 'Female'), ('Female', 'Male')]) {
+      await tapText(tester, tapped);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text(tapped)),
+        isSemantics(isChecked: true, isInMutuallyExclusiveGroup: true),
+      );
+      expect(
+        tester.getSemantics(find.text(other)),
+        isSemantics(isChecked: false, isInMutuallyExclusiveGroup: true),
+      );
+    }
+    expect(find.bySemanticsLabel('Sex'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the result lists the answers and leads back', (tester) async {
+    setScreen(tester, const Size(360, 640));
+    await tester.pumpWidget(
+      GetMaterialApp(theme: appTheme, home: const Text('first')),
+    );
+    Get.to<void>(
+      () => InputScreen(
+        apiService: ApiService(
+          client: MockClient(
+            (_) async => http.Response(jsonEncode(reply()), 200),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapText(tester, 'High-risk example');
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Get my estimate');
+    await tester.pumpAndSettle();
+    await tapText(tester, 'What you entered');
+    await tester.pumpAndSettle();
+    expect(find.text('68 years'), findsOneWidget);
+    expect(find.text('Reversible defect'), findsOneWidget);
+
+    await tapText(tester, 'Change my answers');
+    await tester.pumpAndSettle();
+    expect(find.text('All 13 results entered'), findsOneWidget);
+    await tapText(tester, 'Get my estimate');
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Start over');
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+  });
+
   testWidgets('says when the models disagree', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -270,7 +383,7 @@ void main() {
       ),
     );
     expect(find.text('Inconclusive'), findsOneWidget);
-    expect(find.text('Neural Network'), findsOneWidget);
+    expect(find.text('Neural network'), findsOneWidget);
     expect(find.textContaining('under 1%'), findsOneWidget);
     expect(find.textContaining('not a medical diagnosis'), findsOneWidget);
   });
@@ -285,9 +398,9 @@ void main() {
     testWidgets('fits $size at ${scale}x text', (tester) async {
       setScreen(tester, size, textScale: scale);
       await tester.pumpWidget(const MyApp());
-      await tester.ensureVisible(find.text('Get Started'));
+      await tester.ensureVisible(find.text('Enter test results'));
       await tester.pump();
-      await tester.tap(find.text('Get Started'));
+      await tester.tap(find.text('Enter test results'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(InputScreen), findsOneWidget);

@@ -1,114 +1,114 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../models/heart_field.dart';
 import '../routes/app_routes.dart';
+import '../theme.dart';
 import '../widgets/disclaimer.dart';
-import '../widgets/gradient_scaffold.dart';
+import '../widgets/ecg.dart';
 
-class WelcomeScreen extends StatefulWidget {
+class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   @override
-  State<WelcomeScreen> createState() => _WelcomeScreenState();
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    const strip = ExcludeSemantics(child: EcgPaper(child: EcgTrace()));
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemBars,
+      child: Scaffold(
+        body: size.width >= 840
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Expanded(child: strip),
+                  SizedBox(
+                    width: 480,
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(40),
+                        child: const _Introduction(),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: (size.height * 0.34).clamp(140, 320),
+                      child: strip,
+                    ),
+                    const SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(20, 28, 20, 24),
+                        child: _Introduction(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
 }
 
-class _WelcomeScreenState extends State<WelcomeScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 700),
-  )..repeat(reverse: true);
-
-  late final Animation<double> _pulse = Tween<double>(
-    begin: 1,
-    end: 1.15,
-  ).animate(_controller);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+class _Introduction extends StatelessWidget {
+  const _Introduction();
 
   @override
   Widget build(BuildContext context) {
-    return GradientScaffold(
-      centerContent: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ScaleTransition(
-            scale: _pulse,
-            child: Icon(
-              Icons.favorite,
-              size: 120,
-              color: Colors.redAccent.withAlpha(150),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Semantics(
+            header: true,
+            child: const Text('HeartGuard AI', style: AppText.display),
           ),
-          const SizedBox(height: 16),
-          const FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              'HeartGuard AI',
-              style: TextStyle(
-                fontSize: 42,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-                letterSpacing: 1.2,
+        ),
+        const SizedBox(height: 12),
+        const Text(
+          'Enter 13 results from your heart tests. Two models then estimate '
+          'your chance of heart disease.',
+          style: AppText.lead,
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: () => Get.toNamed(AppRoutes.inputScreen),
+          child: const Text('Enter test results'),
+        ),
+        const SizedBox(height: 32),
+        Semantics(
+          header: true,
+          child: const Text('What you will be asked for', style: AppText.label),
+        ),
+        const SizedBox(height: 4),
+        for (final section in heartSections)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${section.title}\n',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(text: section.source, style: AppText.note),
+                ],
               ),
+              style: AppText.body,
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Estimate heart disease risk with machine learning',
-            style: TextStyle(fontSize: 18, color: Colors.white70, height: 1.5),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 48),
-          FilledButton(
-            onPressed: () => Get.toNamed(AppRoutes.inputScreen),
-            child: const Text('Get Started'),
-          ),
-          const SizedBox(height: 24),
-          const Text(
-            'You will need recent results from a check-up, an ECG, an exercise '
-            'stress test and a heart scan.',
-            style: TextStyle(fontSize: 14, color: Colors.white70, height: 1.4),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          const Disclaimer(),
-          const SizedBox(height: 32),
-          const Text.rich(
-            TextSpan(
-              style: TextStyle(fontSize: 14, color: Colors.white70),
-              children: [
-                TextSpan(text: 'Made by Zooha with lots of '),
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Icon(
-                    Icons.favorite,
-                    color: Colors.redAccent,
-                    size: 18,
-                    semanticLabel: 'love',
-                  ),
-                ),
-                TextSpan(text: ' and '),
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Icon(
-                    Icons.coffee,
-                    color: Color(0xFFE6B17E),
-                    size: 18,
-                    semanticLabel: 'coffee',
-                  ),
-                ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+        const SizedBox(height: 28),
+        const Disclaimer(),
+      ],
     );
   }
 }

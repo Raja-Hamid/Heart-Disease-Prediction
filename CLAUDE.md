@@ -39,7 +39,7 @@ flutter run --dart-define=API_URL=http://<computer-ip>:8000   # physical phone; 
 
 Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → both models run → `PredictionResult` → `ResultScreen`.
 
-**The input definition lives in three places that must agree:** `heartFields` in `lib/models/heart_field.dart` (keys, ranges, dropdown codes), `HeartData` in `main.py` (same keys and ranges) and the columns of `heart.csv`. The response keys are matched in `PredictionResponse` (`main.py`) and `PredictionResult.fromJson`.
+**The input definition lives in three places that must agree:** `heartSections` in `lib/models/heart_field.dart` (keys, ranges, option codes), `HeartData` in `main.py` (same keys and ranges) and the columns of `heart.csv`. The response keys are matched in `PredictionResponse` (`main.py`) and `PredictionResult.fromJson`.
 
 **Category codes are 0-based** as in `heart.csv` (e.g. `thal` 0/1/2). The original UCI codes (`thal` 3/6/7) that many sources describe are wrong here.
 
@@ -49,7 +49,9 @@ Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → bot
 
 **ANFIS:** `anfis_model.py` is a NumPy implementation (the PyPI `anfis` package is Python 2 only); `AnfisClassifier` stays in its own module so that the pickle can be loaded elsewhere. `anfis_tuning.py` compares settings on the 80% training split only; training the membership functions scored slightly worse there than leaving them fixed, but the proposal requires hybrid learning. Consequents are solved around the average risk, so rules without patients fall back to it rather than to 0 ("healthy").
 
-**Flutter:** GetX is used only for routing (`AppRoutes`); state is plain `StatefulWidget`. `ResultScreen` is opened with `Get.to` because it takes the result as a constructor argument. Colours and input styling are in `lib/theme.dart`, and every screen uses `GradientScaffold`, which scrolls when content does not fit.
+**Flutter:** GetX is used only for routing (`AppRoutes`); state is plain `StatefulWidget`. `ResultScreen` is opened with `Get.to` because it takes the result as a constructor argument. Colours and text styles are in `lib/theme.dart`; the form and the result use `PageScaffold`, which scrolls when content does not fit.
+
+**Design:** the look comes from ECG print-outs (`lib/widgets/ecg.dart`): dark ink on a rose grid, with one heartbeat per answered question as the form's progress bar. Red, green and amber are only for results and errors. The font (Atkinson Hyperlegible Next, OFL) is bundled in `assets/fonts/`.
 
 **Keep the form fields in a `Column`, not a `ListView`.** A lazy list unmounts fields that are scrolled away, and `Form` then skips validating them.
 
