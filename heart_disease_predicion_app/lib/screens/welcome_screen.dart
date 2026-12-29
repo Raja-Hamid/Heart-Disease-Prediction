@@ -78,35 +78,6 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
           const SizedBox(height: 12),
           const Disclaimer(),
-          const SizedBox(height: 32),
-          const Text.rich(
-            TextSpan(
-              style: TextStyle(fontSize: 14, color: Colors.white70),
-              children: [
-                TextSpan(text: 'Made by Zooha with lots of '),
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Icon(
-                    Icons.favorite,
-                    color: Colors.redAccent,
-                    size: 18,
-                    semanticLabel: 'love',
-                  ),
-                ),
-                TextSpan(text: ' and '),
-                WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: Icon(
-                    Icons.coffee,
-                    color: Color(0xFFE6B17E),
-                    size: 18,
-                    semanticLabel: 'coffee',
-                  ),
-                ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-          ),
         ],
       ),
     );
