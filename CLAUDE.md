@@ -30,7 +30,7 @@ App (Flutter 3.50+, from `heart_disease_predicion_app/`):
 ```bash
 flutter pub get    # without this, analyze reports hundreds of false errors
 flutter analyze
-flutter test       # one test: flutter test --plain-name "an empty choice is blocked"
+flutter test       # one test: flutter test --plain-name "a choice is needed"
 flutter run        # start the backend first
 flutter run --dart-define=API_URL=http://<computer-ip>:8000   # physical phone; run uvicorn with --host 0.0.0.0
 ```
@@ -49,11 +49,9 @@ Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → bot
 
 **ANFIS:** `anfis_model.py` is a NumPy implementation (the PyPI `anfis` package is Python 2 only); `AnfisClassifier` stays in its own module so that the pickle can be loaded elsewhere. `anfis_tuning.py` compares settings on the 80% training split only; training the membership functions scored slightly worse there than leaving them fixed, but the proposal requires hybrid learning. Consequents are solved around the average risk, so rules without patients fall back to it rather than to 0 ("healthy").
 
-**Flutter:** GetX is used only for routing (`AppRoutes`); state is plain `StatefulWidget`. `ResultScreen` is opened with `Get.to` because it takes the result as a constructor argument. Colours and text styles are in `lib/theme.dart`; the form and the result use `PageScaffold`, which scrolls when content does not fit.
+**Flutter:** GetX is used only for routing (`AppRoutes`); state is plain `StatefulWidget`. `ResultScreen` is opened with `Get.to` because it takes the result as a constructor argument. `InputScreen` shows one question at a time: `_step` is the index into `heartFields`, and the step after the last question is the list of answers. The answers live in the screen's state, not in the question widgets, which come and go.
 
-**Design:** the look comes from ECG print-outs (`lib/widgets/ecg.dart`): dark ink on a rose grid, with one heartbeat per answered question as the form's progress bar. Red, green and amber are only for results and errors. The font (Atkinson Hyperlegible Next, OFL) is bundled in `assets/fonts/`.
-
-**Keep the form fields in a `Column`, not a `ListView`.** A lazy list unmounts fields that are scrolled away, and `Form` then skips validating them.
+**Design ("Ember"):** dark, with a live 3D heart of light (`lib/widgets/ember_heart.dart`) that fills up with each answer. Colours come as a `Mood` in `lib/theme.dart`: ember for the questions, and one for each kind of result. The font (Bricolage Grotesque, OFL) is bundled in `assets/fonts/` as fixed weights in a text and a display size. The heart never stops moving, so widget tests switch on reduced motion; otherwise `pumpAndSettle` times out.
 
 ## Project direction
 

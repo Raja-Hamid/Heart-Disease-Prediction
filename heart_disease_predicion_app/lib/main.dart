@@ -8,10 +8,12 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The background runs behind the system's bars.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
-      AppFonts.family,
+      'Bricolage Grotesque',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   runApp(const MyApp());
