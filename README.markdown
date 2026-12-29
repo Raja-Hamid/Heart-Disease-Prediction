@@ -14,9 +14,13 @@ This is a student project for education only. It is not a medical diagnosis.
 
 ## Screenshots
 
-| Welcome | Input form | Higher risk | Lower risk | Models disagree |
-|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/welcome.png" alt="Welcome screen" width="170"> | <img src="docs/screenshots/form.png" alt="Input form screen" width="170"> | <img src="docs/screenshots/high.png" alt="Higher risk screen" width="170"> | <img src="docs/screenshots/low.png" alt="Lower risk screen" width="170"> | <img src="docs/screenshots/inconclusive.png" alt="Models disagree screen" width="170"> |
+| Welcome | A question | Your answers |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/welcome.png" alt="Welcome screen" width="250"> | <img src="docs/screenshots/question.png" alt="A question screen" width="250"> | <img src="docs/screenshots/answers.png" alt="Your answers screen" width="250"> |
+
+| Lower risk | Higher risk | Models disagree |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/low.png" alt="Lower risk screen" width="250"> | <img src="docs/screenshots/high.png" alt="Higher risk screen" width="250"> | <img src="docs/screenshots/inconclusive.png" alt="Models disagree screen" width="250"> |
 
 ## Results
 
@@ -69,7 +73,7 @@ flowchart LR
 
 If the two models disagree, the app says the result is inconclusive.
 
-The app's look comes from ECG print-outs. On the form, each of the 13 answers adds one heartbeat to the strip at the top, and a question that is still open stays a flat line.
+The app asks one question at a time. A heart made of points of light fills up with every answer, and takes the colour of the result: green for lower risk, red for higher risk and amber when the models disagree.
 
 | Folder | Contents |
 |---|---|
@@ -197,4 +201,4 @@ The training target is `condition` (0 = no heart disease, 1 = heart disease).
 
 ## Credits
 
-The app uses the typeface [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) under the SIL Open Font License ([licence text](heart_disease_predicion_app/assets/fonts/OFL.txt)).
+The app uses the typeface [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) under the SIL Open Font License ([licence text](heart_disease_predicion_app/assets/fonts/OFL.txt)).

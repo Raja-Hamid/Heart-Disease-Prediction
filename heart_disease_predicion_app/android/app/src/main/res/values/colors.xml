@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ecg_paper">#FDF0F2</color>
+    <color name="app_background">#170818</color>
 </resources>
