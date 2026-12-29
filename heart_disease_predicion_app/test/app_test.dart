@@ -1,0 +1,303 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:heart_disease_predicion_app/main.dart';
+import 'package:heart_disease_predicion_app/models/heart_field.dart';
+import 'package:heart_disease_predicion_app/models/prediction_result.dart';
+import 'package:heart_disease_predicion_app/screens/input_screen.dart';
+import 'package:heart_disease_predicion_app/screens/result_screen.dart';
+import 'package:heart_disease_predicion_app/services/api_service.dart';
+import 'package:heart_disease_predicion_app/theme.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+Map<String, num> reply({int logistic = 1, int tree = 1}) => {
+  'logistic_prediction': logistic,
+  'logistic_probability': logistic == 1 ? 0.8 : 0.2,
+  'logistic_accuracy': 0.84,
+  'decision_tree_prediction': tree,
+  'decision_tree_probability': tree, // whole number on purpose
+  'decision_tree_accuracy': 0.79,
+};
+
+void setScreen(WidgetTester tester, Size size, {double textScale = 1}) {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+Future<void> openForm(
+  WidgetTester tester,
+  Future<http.Response> Function(http.Request) handler, {
+  Size size = const Size(360, 640),
+}) async {
+  setScreen(tester, size);
+  await tester.pumpWidget(
+    GetMaterialApp(
+      theme: appTheme,
+      home: InputScreen(apiService: ApiService(client: MockClient(handler))),
+    ),
+  );
+}
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(text));
+}
+
+Future<void> typeAge(WidgetTester tester, String text) async {
+  await tester.enterText(field('age'), text);
+  // Let the field finish scrolling its cursor into view.
+  await tester.pumpAndSettle();
+}
+
+Finder field(String key) => find.byKey(ValueKey(key));
+
+void main() {
+  tearDown(Get.reset);
+
+  testWidgets('sends all 13 values and shows the result', (tester) async {
+    late Map<String, dynamic> sent;
+    await openForm(tester, (request) async {
+      sent = jsonDecode(request.body) as Map<String, dynamic>;
+      return http.Response(jsonEncode(reply()), 200);
+    });
+    await tapText(tester, 'High-risk sample');
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Predict');
+    await tester.pumpAndSettle();
+
+    expect(sent, highRiskSample);
+    expect(find.byType(ResultScreen), findsOneWidget);
+    expect(find.textContaining('80%'), findsOneWidget);
+  });
+
+  for (final bad in ['', '54.5', '4x', '999', '0x2D', '-45']) {
+    testWidgets('age "$bad" is blocked and scrolled into view', (tester) async {
+      var requests = 0;
+      await openForm(tester, (_) async {
+        requests++;
+        return http.Response(jsonEncode(reply()), 200);
+      });
+      await tapText(tester, 'Low-risk sample');
+      await tester.pumpAndSettle();
+      await typeAge(tester, bad);
+      await tapText(tester, 'Predict');
+      await tester.pumpAndSettle();
+
+      expect(requests, 0);
+      expect(find.byType(ResultScreen), findsNothing);
+      expect(find.text('Check the highlighted fields.'), findsOneWidget);
+      expect(field('age').hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('an empty choice is blocked', (tester) async {
+    var requests = 0;
+    await openForm(tester, (_) async {
+      requests++;
+      return http.Response(jsonEncode(reply()), 200);
+    });
+    await tapText(tester, 'Predict');
+    await tester.pumpAndSettle();
+    expect(requests, 0);
+    expect(find.text('Choose an option'), findsNWidgets(8));
+  });
+
+  testWidgets('loading a sample clears errors and can be undone', (
+    tester,
+  ) async {
+    await openForm(tester, (_) async => http.Response('', 500));
+    await typeAge(tester, '61');
+    await tapText(tester, 'Predict');
+    await tester.pumpAndSettle();
+    expect(find.text('Choose an option'), findsWidgets);
+
+    await tapText(tester, 'Low-risk sample');
+    await tester.pumpAndSettle();
+    expect(find.text('Choose an option'), findsNothing);
+    expect(find.text('Enter a value'), findsNothing);
+    expect(find.text('Check the highlighted fields.'), findsNothing);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextFormField>(field('age')).controller!.text, '61');
+  });
+
+  testWidgets('taps while loading do not send a second request', (
+    tester,
+  ) async {
+    var requests = 0;
+    final pending = Completer<http.Response>();
+    await openForm(tester, (_) {
+      requests++;
+      return pending.future;
+    });
+    await tapText(tester, 'Low-risk sample');
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Predict');
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+    await tester.pump();
+    expect(requests, 1);
+
+    pending.complete(http.Response(jsonEncode(reply()), 200));
+    await tester.pumpAndSettle();
+    expect(find.byType(ResultScreen), findsOneWidget);
+  });
+
+  final failures = <String, Future<http.Response> Function(http.Request)>{
+    'Could not reach': (_) => throw const SocketException('refused'),
+    'took too long': (_) => Completer<http.Response>().future,
+    'error 500': (_) async => http.Response('boom', 500),
+    'rejected one': (_) async => http.Response('{}', 422),
+    'unexpected reply': (_) async => http.Response('{"a": 1}', 200),
+  };
+  failures.forEach((message, handler) {
+    testWidgets('shows "$message" with a retry', (tester) async {
+      await openForm(tester, handler);
+      await tapText(tester, 'Low-risk sample');
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Predict');
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Predict'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Predict can be tapped while a message is showing', (
+    tester,
+  ) async {
+    await openForm(
+      tester,
+      (_) async => http.Response(jsonEncode(reply()), 200),
+    );
+    await tapText(tester, 'Low-risk sample');
+    await tester.pumpAndSettle();
+    await tapText(tester, 'High-risk sample');
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+    await tester.tap(find.text('Predict'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ResultScreen), findsOneWidget);
+  });
+
+  testWidgets('two taps in one frame send one request', (tester) async {
+    var requests = 0;
+    final pending = Completer<http.Response>();
+    await openForm(tester, (_) {
+      requests++;
+      return pending.future;
+    });
+    await tapText(tester, 'Low-risk sample');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Predict'));
+    await tester.tap(find.text('Predict'));
+    pending.complete(http.Response(jsonEncode(reply()), 200));
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+  });
+
+  testWidgets('going back drops messages and pending results', (tester) async {
+    setScreen(tester, const Size(360, 640));
+    final pending = Completer<http.Response>();
+    await tester.pumpWidget(
+      GetMaterialApp(theme: appTheme, home: const Text('previous')),
+    );
+    Get.to<void>(
+      () => InputScreen(
+        apiService: ApiService(client: MockClient((_) => pending.future)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Low-risk sample');
+    await tester.pumpAndSettle();
+    await tapText(tester, 'High-risk sample');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Predict'));
+    await tester.pump();
+    Get.back<void>();
+    await tester.pump(const Duration(milliseconds: 100));
+    pending.complete(http.Response(jsonEncode(reply()), 200));
+    await tester.pumpAndSettle();
+    expect(find.text('previous'), findsOneWidget);
+    expect(find.byType(ResultScreen), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  test('server address mistakes are handled', () async {
+    late Uri called;
+    final client = MockClient((request) async {
+      called = request.url;
+      return http.Response(jsonEncode(reply()), 200);
+    });
+    await ApiService(client: client, baseUrl: 'http://a:8000/').predict({});
+    expect('$called', 'http://a:8000/predict');
+    for (final bad in ['localhost:8000', '192.168.1.5:8000']) {
+      await expectLater(
+        ApiService(client: client, baseUrl: bad).predict({}),
+        throwsA(isA<ApiException>()),
+      );
+    }
+  });
+
+  test('numbers are parsed strictly', () {
+    final oldpeak = heartFields.firstWhere((f) => f.key == 'oldpeak');
+    expect(oldpeak.parse('1,5'), 1.5);
+    expect(oldpeak.parse(' 2 '), 2.0);
+    for (final bad in ['NaN', 'Infinity', '-1', '11', '1e3', '.']) {
+      expect(oldpeak.parse(bad), isNull, reason: bad);
+    }
+  });
+
+  testWidgets('says when the models disagree', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme,
+        home: ResultScreen(result: PredictionResult.fromJson(reply(tree: 0))),
+      ),
+    );
+    expect(find.text('Inconclusive'), findsOneWidget);
+    expect(find.textContaining('under 1%'), findsOneWidget);
+    expect(find.textContaining('not a medical diagnosis'), findsOneWidget);
+  });
+
+  for (final (size, scale) in [
+    (const Size(320, 568), 1.0),
+    (const Size(320, 568), 2.0),
+    (const Size(915, 412), 1.0),
+    (const Size(915, 412), 2.0),
+    (const Size(1280, 800), 1.0),
+  ]) {
+    testWidgets('fits $size at ${scale}x text', (tester) async {
+      setScreen(tester, size, textScale: scale);
+      await tester.pumpWidget(const MyApp());
+      await tester.ensureVisible(find.text('Get Started'));
+      await tester.pump();
+      await tester.tap(find.text('Get Started'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(InputScreen), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appTheme,
+          home: ResultScreen(result: PredictionResult.fromJson(reply())),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Layout
+
+Two independent halves joined by a single HTTP call:
+
+- `backend_prediction_model/`: FastAPI service and scikit-learn training script
+- `heart_disease_predicion_app/`: Flutter client ("HeartGuard AI"). "predicion" is misspelled in the directory, the Dart package name and the imports, so don't "correct" it in one place only.
+
+## Commands
+
+Backend (Python 3.10 to 3.14, from `backend_prediction_model/`):
+
+```bash
+pip install -r requirements-dev.txt     # requirements.txt plus test tools
+python -m uvicorn main:app --reload     # POST http://127.0.0.1:8000/predict, docs at /docs
+python model_training.py                # overwrites models/*.pkl and metrics.json
+python -m pytest                        # one test: python -m pytest -k "missing_field"
+```
+
+App (Flutter 3.38+, from `heart_disease_predicion_app/`):
+
+```bash
+flutter pub get    # without this, analyze reports hundreds of false errors
+flutter analyze
+flutter test       # one test: flutter test --plain-name "an empty choice is blocked"
+flutter run        # start the backend first
+flutter run --dart-define=API_URL=http://<computer-ip>:8000   # physical phone; run uvicorn with --host 0.0.0.0
+```
+
+## Architecture
+
+Request flow: `InputScreen` → `ApiService.predict` → `POST /predict` → both models run → `PredictionResult` → `ResultScreen`.
+
+**The input definition lives in three places that must agree:** `heartFields` in `lib/models/heart_field.dart` (keys, ranges, dropdown codes), `HeartData` in `main.py` (same keys and ranges) and the columns of `heart.csv`. The response keys are matched in `PredictionResponse` (`main.py`) and `PredictionResult.fromJson`.
+
+**Category codes are 0-based** as in `heart.csv` (e.g. `thal` 0/1/2). The original UCI codes (`thal` 3/6/7) that many sources describe are wrong here.
+
+**Models:** `logistic_model.pkl` is a pipeline that includes its own scaling and one-hot encoding; `decision_tree.pkl` takes the raw columns. Both need a DataFrame with named columns. The tree is deliberately depth-limited, because an unlimited one memorises the data and only outputs 0 or 1. The accuracy shown in the app comes from `models/metrics.json`, so commit it together with the `.pkl` files. The files are tied to the scikit-learn version pinned in `requirements.txt`; retrain after changing it.
+
+**Flutter:** GetX is used only for routing (`AppRoutes`); state is plain `StatefulWidget`. `ResultScreen` is opened with `Get.to` because it takes the result as a constructor argument. Colours and input styling are in `lib/theme.dart`, and every screen uses `GradientScaffold`, which scrolls when content does not fit.
+
+**Keep the form fields in a `Column`, not a `ListView`.** A lazy list unmounts fields that are scrolled away, and `Form` then skips validating them.
+
+## Project direction
+
+`Project_Proposal.tex` is the proposal for a university course project (Neural Networks & Fuzzy Logic): compare a Keras ANN with an ANFIS model on this dataset, add SHAP explanations, and serve the better model through this FastAPI and Flutter stack. None of the ANN, ANFIS or SHAP work is in the repo yet. `Reference Format.tex` is a report on an unrelated topic, kept as the LaTeX formatting template.

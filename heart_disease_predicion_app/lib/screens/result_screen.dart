@@ -1,103 +1,144 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import '../models/prediction_result.dart';
+import '../theme.dart';
+import '../widgets/disclaimer.dart';
+import '../widgets/gradient_scaffold.dart';
 
 class ResultScreen extends StatelessWidget {
-  final Map<String, dynamic> result;
-
   const ResultScreen({super.key, required this.result});
 
-  Widget buildResultCard(String title, int prediction, double probability) {
+  final PredictionResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    return GradientScaffold(
+      title: 'Prediction Result',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Summary(result: result),
+          const SizedBox(height: 16),
+          _ModelCard(title: 'Logistic Regression', model: result.logistic),
+          const SizedBox(height: 16),
+          _ModelCard(title: 'Decision Tree', model: result.tree),
+          const SizedBox(height: 24),
+          const Disclaimer(),
+        ],
+      ),
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({required this.result});
+
+  final PredictionResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, title, detail) = switch (result) {
+      PredictionResult(modelsAgree: false) => (
+        Icons.help_outline,
+        AppColors.inconclusive,
+        'Inconclusive',
+        'The two models disagree. Logistic regression has been the more '
+            'accurate of the two in testing, but treat this result with care.',
+      ),
+      PredictionResult(logistic: ModelResult(hasDisease: true)) => (
+        Icons.warning_amber_rounded,
+        AppColors.higherRisk,
+        'Higher risk',
+        'Both models found a pattern linked to heart disease.',
+      ),
+      _ => (
+        Icons.check_circle_outline,
+        AppColors.lowerRisk,
+        'Lower risk',
+        'Neither model found a pattern linked to heart disease. '
+            'This does not rule it out.',
+      ),
+    };
+
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 64),
+        const SizedBox(height: 8),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 30,
+            color: color,
+            fontWeight: FontWeight.bold,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          detail,
+          style: const TextStyle(
+            fontSize: 16,
+            color: Colors.white,
+            height: 1.4,
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+}
+
+class _ModelCard extends StatelessWidget {
+  const _ModelCard({required this.title, required this.model});
+
+  final String title;
+  final ModelResult model;
+
+  /// The models are never fully certain, so 0% and 100% are not shown.
+  String get _probability {
+    final percent = (model.probability * 100).round();
+    if (percent < 1) return 'under 1%';
+    if (percent > 99) return 'over 99%';
+    return '$percent%';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      margin: EdgeInsets.symmetric(vertical: 10.h),
-      padding: EdgeInsets.all(20.r),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white.withAlpha(25),
-        borderRadius: BorderRadius.circular(20.r),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withAlpha(50)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(75),
-            blurRadius: 20.r,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: TextStyle(
+            style: const TextStyle(
               color: Colors.white,
-              fontSize: 22.sp,
+              fontSize: 22,
               fontWeight: FontWeight.bold,
             ),
           ),
-          SizedBox(height: 10.h),
+          const SizedBox(height: 10),
           Text(
-            "Prediction: ${prediction == 1 ? 'Heart Disease' : 'No Disease'}",
-            style: TextStyle(color: Colors.white, fontSize: 18.sp),
+            model.hasDisease ? 'Higher risk' : 'Lower risk',
+            style: const TextStyle(color: Colors.white, fontSize: 18),
           ),
+          const SizedBox(height: 4),
           Text(
-            "Probability: ${probability.toStringAsFixed(2)}",
-            style: TextStyle(color: Colors.white, fontSize: 18.sp),
+            'Estimated chance of heart disease: $_probability',
+            style: const TextStyle(color: Colors.white, fontSize: 18),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Right for about ${(model.accuracy * 100).round()} in 100 people '
+            'in testing',
+            style: const TextStyle(color: Colors.white70, fontSize: 14),
           ),
         ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        title: const Text(
-          "Prediction Result",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        iconTheme: IconThemeData(color: Colors.white),
-      ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        padding: EdgeInsets.all(25.r),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0A1D37), Color(0xFF1E3A6E)],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Text(
-                'Prediction Results',
-                style: TextStyle(
-                  fontSize: 28.sp,
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 20.h),
-              buildResultCard(
-                "Logistic Regression",
-                result['logistic_prediction'],
-                result['logistic_probability'],
-              ),
-              buildResultCard(
-                "Decision Tree",
-                result['decision_tree_prediction'],
-                result['decision_tree_probability'],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

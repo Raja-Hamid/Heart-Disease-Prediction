@@ -1,0 +1,8 @@
+fastapi>=0.115
+uvicorn>=0.30
+pandas>=2.2
+numpy>=2
+joblib>=1.4
+# The saved models only load reliably on the version that created them.
+# After changing this, run: python model_training.py
+scikit-learn==1.7.2
